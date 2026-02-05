@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <title>CryLog</title>
+
+  <!-- iOS "app-like" -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CryLog">
+
+  <style>
+    :root{
+      --bg:#0b0b0f;
+      --card:#121221;
+      --card2:#0f0f18;
+      --line:#24243a;
+      --text:#f2f2f6;
+      --muted:#b7b7c7;
+      --accent:#5b74b6;
+      --danger:#b94a5f;
+
+      --r:18px;
+      --pad:16px;
+
+      /* iOS safe areas */
+      --sat: env(safe-area-inset-top);
+      --sab: env(safe-area-inset-bottom);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,Helvetica,Arial;
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      overflow:hidden; /* app-like */
+      user-select:none;
+    }
+
+    /* App shell */
+    .app{
+      height:100%;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .top{
+      padding: calc(var(--sat) + 12px) var(--pad) 10px var(--pad);
+      border-bottom:1px solid var(--line);
+      background: rgba(11,11,15,0.92);
+      backdrop-filter: blur(10px);
+      position:sticky; top:0; z-index:5;
+    }
+    .topbar{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+    }
+    .title{
+      font-size:20px; font-weight:800; letter-spacing:0.2px;
+    }
+    .sub{
+      margin-top:4px;
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .pillbtn{
+      border:1px solid var(--line);
+      background:var(--card2);
+      color:var(--text);
+      padding:8px 10px;
+      border-radius:999px;
+      font-size:13px;
+      cursor:pointer;
+    }
+
+    .content{
+      flex:1;
+      overflow:auto;
+      padding: 12px var(--pad) calc(90px + var(--sab)) var(--pad);
+    }
+
+    /* Cards / stats */
+    .cards{ display:flex; gap:10px; overflow:auto; padding-bottom:4px; }
+    .stat{
+      min-width: 155px;
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius: var(--r);
+      padding:12px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+    }
+    .stat .k{ color:var(--muted); font-size:12px; }
+    .stat .v{ font-size:22px; font-weight:900; margin-top:4px; }
+    .stat .s{ color:var(--muted); font-size:12px; margin-top:2px; }
+
+    .sectionTitle{
+      margin:16px 0 10px;
+      font-size:13px;
+      color:var(--muted);
+      letter-spacing:0.2px;
+    }
+
+    /* List items */
+    .list{ display:flex; flex-direction:column; gap:10px; }
+    .item{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius: var(--r);
+      padding:12px;
+    }
+    .itemHead{
+      display:flex; justify-content:space-between; gap:10px;
+      align-items:flex-start;
+    }
+    .itemTime{ font-weight:800; font-size:14px; }
+    .itemMeta{ color:var(--muted); font-size:12px; margin-top:2px; }
+    .itemReason{ margin-top:8px; font-weight:800; }
+    .itemNotes{ margin-top:6px; color:var(--muted); font-size:13px; line-height:1.25; }
+    .tags{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .tag{
+      border:1px solid var(--line);
+      background:var(--card2);
+      color:var(--text);
+      font-size:12px;
+      padding:4px 8px;
+      border-radius:999px;
+      opacity:0.95;
+    }
+    .del{
+      border:1px solid rgba(185,74,95,0.55);
+      background: rgba(185,74,95,0.12);
+      color: var(--text);
+      padding:6px 10px;
+      border-radius: 999px;
+      font-size:12px;
+      cursor:pointer;
+    }
+
+    /* Bottom nav */
+    .nav{
+      position:fixed;
+      left:0; right:0; bottom:0;
+      padding: 10px var(--pad) calc(10px + var(--sab)) var(--pad);
+      border-top:1px solid var(--line);
+      background: rgba(11,11,15,0.92);
+      backdrop-filter: blur(10px);
+      z-index:6;
+    }
+    .navrow{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap:10px;
+      align-items:center;
+    }
+    .navbtn{
+      border:1px solid var(--line);
+      background:var(--card2);
+      color:var(--text);
+      padding:12px 10px;
+      border-radius: 14px;
+      font-size:13px;
+      cursor:pointer;
+    }
+    .navbtn.primary{
+      border-color: rgba(91,116,182,0.7);
+      background: rgba(91,116,182,0.18);
+      font-weight:800;
+    }
+
+    /* Modal sheet */
+    .overlay{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,0.55);
+      display:none;
+      z-index:10;
+    }
+    .overlay.show{ display:block; }
+
+    .sheet{
+      position:fixed;
+      left:0; right:0;
+      bottom:-100%;
+      background: var(--bg);
+      border-top-left-radius: 22px;
+      border-top-right-radius: 22px;
+      border:1px solid var(--line);
+      box-shadow: 0 -18px 40px rgba(0,0,0,0.55);
+      padding: 10px var(--pad) calc(14px + var(--sab)) var(--pad);
+      transition: bottom 220ms ease;
+      z-index:11;
+    }
+    .sheet.show{ bottom:0; }
+
+    .grab{
+      width: 44px; height: 5px;
+      border-radius: 999px;
+      background: #2a2a44;
+      margin: 6px auto 10px;
+    }
+
+    .sheetTop{
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom: 8px;
+    }
+    .sheetTitle{ font-weight:900; font-size:16px; }
+    .xbtn{
+      border:1px solid var(--line);
+      background: var(--card2);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 10px;
+      font-size: 13px;
+      cursor:pointer;
+    }
+
+    .field{ margin-top:12px; }
+    .label{ color:var(--muted); font-size:12px; margin: 0 0 6px; }
+    input, select, textarea{
+      width:100%;
+      border-radius: 14px;
+      border:1px solid var(--line);
+      background: var(--card2);
+      color: var(--text);
+      padding: 12px 12px;
+      font-size: 16px;
+      outline:none;
+      user-select:text;
+    }
+    textarea{ min-height: 90px; resize: vertical; }
+
+    .pillbar{ display:flex; flex-wrap:wrap; gap:8px; }
+    .pill{
+      border:1px solid var(--line);
+      background: var(--card2);
+      padding: 9px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor:pointer;
+    }
+    .pill.on{ border-color: rgba(91,116,182,0.85); background: rgba(91,116,182,0.22); }
+
+    .sheetActions{
+      display:flex; gap:10px; margin-top: 14px;
+    }
+    .btn{
+      flex:1;
+      border:1px solid var(--line);
+      background: var(--card2);
+      color: var(--text);
+      padding: 14px 12px;
+      border-radius: 16px;
+      font-size: 15px;
+      cursor:pointer;
+    }
+    .btn.primary{
+      border-color: rgba(91,116,182,0.85);
+      background: rgba(91,116,182,0.25);
+      font-weight:900;
+    }
+    .btn.danger{
+      border-color: rgba(185,74,95,0.65);
+      background: rgba(185,74,95,0.16);
+    }
+
+    .empty{
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+  <div class="top">
+    <div class="topbar">
+      <div>
+        <div class="title">CryLog</div>
+        <div class="sub">Phone-first web app • stored locally</div>
+      </div>
+      <button class="pillbtn" id="exportBtn">Export</button>
+    </div>
+  </div>
+
+  <div class="content" id="screenHome">
+    <div class="cards">
+      <div class="stat">
+        <div class="k">Today</div>
+        <div class="v" id="todayCount">0</div>
+        <div class="s" id="todayDate">—</div>
+      </div>
+      <div class="stat">
+        <div class="k">Last 7 days</div>
+        <div class="v" id="weekCount">0</div>
+        <div class="s">total entries</div>
+      </div>
+      <div class="stat">
+        <div class="k">Top tag (7 days)</div>
+        <div class="v" id="topTag">—</div>
+        <div class="s">most frequent</div>
+      </div>
+    </div>
+
+    <div class="sectionTitle">Recent entries</div>
+    <div class="list" id="entryList"></div>
+  </div>
+
+  <!-- Bottom nav -->
+  <div class="nav">
+    <div class="navrow">
+      <button class="navbtn" id="importBtn">Import</button>
+      <button class="navbtn primary" id="addBtn">+ Add</button>
+      <button class="navbtn" id="wipeBtn">Wipe</button>
+    </div>
+  </div>
+
+  <!-- Modal sheet -->
+  <div class="overlay" id="overlay"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div class="sheetTop">
+      <div class="sheetTitle">New cry entry</div>
+      <button class="xbtn" id="closeBtn">Close</button>
+    </div>
+
+    <div class="field">
+      <div class="label">Time</div>
+      <input id="when" type="datetime-local" />
+    </div>
+
+    <div class="field">
+      <div class="label">Intensity</div>
+      <select id="intensity">
+        <option value="1">1 — tiny</option>
+        <option value="2">2</option>
+        <option value="3" selected>3 — medium</option>
+        <option value="4">4</option>
+        <option value="5">5 — wrecked</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="label">Reason tags</div>
+      <div class="pillbar" id="tagBar"></div>
+    </div>
+
+    <div class="field">
+      <div class="label">Type</div>
+      <select id="type">
+        <option value="">—</option>
+        <option>Sad</option>
+        <option>Overwhelmed</option>
+        <option>Happy / relieved</option>
+        <option>Angry</option>
+        <option>Stress release</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="label">Notes</div>
+      <textarea id="notes" placeholder="What happened? What do you think triggered it?"></textarea>
+    </div>
+
+    <div class="sheetActions">
+      <button class="btn" id="clearBtn">Clear</button>
+      <button class="btn primary" id="saveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "crylog_phone_v1";
+
+  const DEFAULT_TAGS = [
+    "Work", "Family", "Relationship", "Loneliness", "Music",
+    "Stress", "Overwhelm", "Grief", "Joy/Relief", "Self-esteem", "Random"
+  ];
+
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    tags: DEFAULT_TAGS,
+    selectedTags: new Set(),
+    entries: []
+  };
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      state.entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(state.entries)) state.entries = [];
+    }catch{
+      state.entries = [];
+    }
+  }
+  function persist(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.entries));
+  }
+
+  function pad(n){ return String(n).padStart(2,"0"); }
+  function toDatetimeLocal(d){
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function parseDatetimeLocal(v){
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function fmt(ts){
+    const d = new Date(ts);
+    return d.toLocaleString([], { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit" });
+  }
+
+  function renderTags(){
+    const bar = $("tagBar");
+    bar.innerHTML = "";
+    state.tags.forEach(t => {
+      const el = document.createElement("div");
+      el.className = "pill" + (state.selectedTags.has(t) ? " on" : "");
+      el.textContent = t;
+      el.onclick = () => {
+        state.selectedTags.has(t) ? state.selectedTags.delete(t) : state.selectedTags.add(t);
+        renderTags();
+      };
+      bar.appendChild(el);
+    });
+  }
+
+  function stats(){
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const start7 = startToday - 6*24*60*60*1000;
+
+    const today = state.entries.filter(e => e.ts >= startToday);
+    const week = state.entries.filter(e => e.ts >= start7);
+
+    const counts = new Map();
+    week.forEach(e => (e.tags||[]).forEach(t => counts.set(t, (counts.get(t)||0)+1)));
+    let top = "—", topN = 0;
+    for (const [k,v] of counts.entries()){
+      if (v > topN){ topN = v; top = k; }
+    }
+    return { todayCount: today.length, weekCount: week.length, topTag: top };
+  }
+
+  function renderStats(){
+    const s = stats();
+    $("todayCount").textContent = s.todayCount;
+    $("weekCount").textContent = s.weekCount;
+    $("topTag").textContent = s.topTag;
+    $("todayDate").textContent = new Date().toLocaleDateString([], { weekday:"short", month:"short", day:"numeric" });
+  }
+
+  function renderList(){
+    const list = $("entryList");
+    list.innerHTML = "";
+    const entries = [...state.entries].sort((a,b)=>b.ts-a.ts);
+
+    if (entries.length === 0){
+      const el = document.createElement("div");
+      el.className = "empty";
+      el.textContent = "No entries yet. Tap + Add.";
+      list.appendChild(el);
+      return;
+    }
+
+    entries.slice(0, 40).forEach(e => {
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const head = document.createElement("div");
+      head.className = "itemHead";
+
+      const left = document.createElement("div");
+      left.innerHTML = `
+        <div class="itemTime">${fmt(e.ts)} • Intensity ${e.intensity ?? "—"}</div>
+        <div class="itemMeta">${e.type || "—"}</div>
+      `;
+
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "Delete";
+      del.onclick = () => {
+        state.entries = state.entries.filter(x => x.id !== e.id);
+        persist();
+        renderAll();
+      };
+
+      head.appendChild(left);
+      head.appendChild(del);
+
+      item.appendChild(head);
+
+      if ((e.tags||[]).length){
+        const tags = document.createElement("div");
+        tags.className = "tags";
+        (e.tags||[]).forEach(t=>{
+          const tg = document.createElement("div");
+          tg.className = "tag";
+          tg.textContent = t;
+          tags.appendChild(tg);
+        });
+        item.appendChild(tags);
+      }
+
+      if (e.notes){
+        const notes = document.createElement("div");
+        notes.className = "itemNotes";
+        notes.textContent = e.notes;
+        item.appendChild(notes);
+      }
+
+      list.appendChild(item);
+    });
+  }
+
+  function clearForm(){
+    state.selectedTags.clear();
+    $("intensity").value = "3";
+    $("type").value = "";
+    $("notes").value = "";
+    $("when").value = toDatetimeLocal(new Date());
+    renderTags();
+  }
+
+  function openSheet(){
+    $("overlay").classList.add("show");
+    $("sheet").classList.add("show");
+  }
+  function closeSheet(){
+    $("overlay").classList.remove("show");
+    $("sheet").classList.remove("show");
+  }
+
+  function addEntry(){
+    const d = parseDatetimeLocal($("when").value);
+    const ts = d ? d.getTime() : Date.now();
+    const entry = {
+      id: crypto.randomUUID(),
+      ts,
+      intensity: Number($("intensity").value),
+      type: $("type").value,
+      tags: Array.from(state.selectedTags),
+      notes: $("notes").value.trim()
+    };
+    state.entries.push(entry);
+    persist();
+    clearForm();
+    closeSheet();
+    renderAll();
+  }
+
+  function exportData(){
+    const payload = { version: 1, exportedAt: Date.now(), entries: state.entries };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `crylog_export_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 500);
+  }
+
+  async function importData(){
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      let parsed;
+      try { parsed = JSON.parse(await file.text()); }
+      catch { alert("Could not parse JSON."); return; }
+      if (!parsed || !Array.isArray(parsed.entries)){ alert("Invalid file."); return; }
+
+      const existing = new Map(state.entries.map(e => [e.id, e]));
+      parsed.entries.forEach(e => { if (e?.id && !existing.has(e.id)) existing.set(e.id, e); });
+      state.entries = Array.from(existing.values());
+      persist();
+      renderAll();
+      alert("Import complete.");
+    };
+    input.click();
+  }
+
+  function wipe(){
+    const ok = confirm("Delete ALL entries on this device?");
+    if (!ok) return;
+    localStorage.removeItem(STORAGE_KEY);
+    load();
+    renderAll();
+  }
+
+  function renderAll(){
+    renderStats();
+    renderList();
+  }
+
+  // Init
+  load();
+  renderTags();
+  clearForm();
+  renderAll();
+
+  // Events
+  $("addBtn").onclick = openSheet;
+  $("closeBtn").onclick = closeSheet;
+  $("overlay").onclick = closeSheet;
+
+  $("saveBtn").onclick = addEntry;
+  $("clearBtn").onclick = clearForm;
+
+  $("exportBtn").onclick = exportData;
+  $("importBtn").onclick = importData;
+  $("wipeBtn").onclick = wipe;
+</script>
+</body>
+</html>
